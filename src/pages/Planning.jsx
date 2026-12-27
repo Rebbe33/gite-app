@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Plus, Pencil, Trash2, X, Check, Users, Calendar, Download } from 'lucide-react'
+import { Plus, Pencil, Trash2, X, Check, Users, Calendar, Download, Copy } from 'lucide-react'
 import { useReservations } from '../hooks/useReservations'
 
 const STATUT = {
@@ -22,32 +22,34 @@ function nightsBetween(a, b) {
   return Math.round((new Date(b) - new Date(a)) / 86400000)
 }
 
-// Génère le texte à vérifier avec le propriétaire
+// Texte à vérifier avec le propriétaire : séjours à venir uniquement, sans annulés ni notes
 function buildExportTxt(reservations, giteName) {
-  const sorted = [...reservations].sort((a, b) => new Date(a.date_arrivee) - new Date(b.date_arrivee))
-  const actives = sorted.filter(r => r.statut !== 'annule')
-  const annulees = sorted.filter(r => r.statut === 'annule')
-  const line = r => {
-    const n = nightsBetween(r.date_arrivee, r.date_depart)
-    let t = `${fmtDateTxt(r.date_arrivee)} -> ${fmtDateTxt(r.date_depart)} | ${n} nuit${n > 1 ? 's' : ''} | ${r.nb_personnes || '?'} pers. | ${r.nom_locataire || 'Sans nom'}`
-    if (r.statut === 'en_attente') t += ' (en attente)'
-    if (r.notes) t += `\n    Notes : ${r.notes.replace(/\n/g, ' ')}`
-    return t
+  const today = new Date().toISOString().slice(0, 10)
+  const aVenir = [...reservations]
+    .filter(r => r.statut !== 'annule' && r.date_depart >= today)
+    .sort((a, b) => new Date(a.date_arrivee) - new Date(b.date_arrivee))
+  const lignes = aVenir.map(r =>
+    `${fmtDateTxt(r.date_arrivee)} au ${fmtDateTxt(r.date_depart)} : ${r.nb_personnes || '?'} personne${r.nb_personnes > 1 ? 's' : ''}`
+  )
+  return `${giteName || 'Gîte'}\n${lignes.length ? lignes.join('\n') : '(aucun séjour à venir)'}\n`
+}
+
+async function copyText(text) {
+  try {
+    await navigator.clipboard.writeText(text)
+    return true
+  } catch {
+    // Repli pour les navigateurs qui bloquent l'API clipboard
+    const ta = document.createElement('textarea')
+    ta.value = text
+    ta.style.position = 'fixed'
+    ta.style.opacity = '0'
+    document.body.appendChild(ta)
+    ta.select()
+    const ok = document.execCommand('copy')
+    document.body.removeChild(ta)
+    return ok
   }
-  const totalNuits = actives.reduce((s, r) => s + nightsBetween(r.date_arrivee, r.date_depart), 0)
-  const out = []
-  out.push(`RESERVATIONS - ${giteName || 'Gite'}`)
-  out.push(`Export du ${new Date().toLocaleDateString('fr-FR')}`)
-  out.push('')
-  out.push(actives.length ? actives.map(line).join('\n') : '(aucune réservation)')
-  out.push('')
-  out.push(`Total : ${actives.length} séjour${actives.length > 1 ? 's' : ''}, ${totalNuits} nuit${totalNuits > 1 ? 's' : ''}`)
-  if (annulees.length) {
-    out.push('')
-    out.push('ANNULEES')
-    out.push(annulees.map(line).join('\n'))
-  }
-  return out.join('\n') + '\n'
 }
 
 function downloadTxt(content, filename) {
@@ -143,6 +145,14 @@ export default function Planning({ giteId, giteName }) {
     }
   })
 
+  const [copied, setCopied] = useState(false)
+  const handleCopy = async () => {
+    if (await copyText(buildExportTxt(reservations, giteName))) {
+      setCopied(true)
+      setTimeout(() => setCopied(false), 2000)
+    }
+  }
+
   const handleExport = () => {
     const slug = (giteName || 'gite').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
     const date = new Date().toISOString().slice(0, 10)
@@ -199,6 +209,10 @@ export default function Planning({ giteId, giteName }) {
         <div className="card-header">
           <span className="card-title">Séjours</span>
           <div style={{ display: 'flex', gap: 6 }}>
+            <button className="btn-outline-sm" onClick={handleCopy} disabled={reservations.length === 0}
+              title="Copier les séjours à venir">
+              {copied ? <><Check size={13} /> Copié</> : <><Copy size={13} /> Copier</>}
+            </button>
             <button className="btn-outline-sm" onClick={handleExport} disabled={reservations.length === 0}
               title="Exporter les dates en .txt">
               <Download size={13} /> .txt
