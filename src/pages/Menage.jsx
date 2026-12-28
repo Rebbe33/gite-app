@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { ChevronDown, ChevronUp, Check, AlertCircle, Eye, Plus, Pencil, Trash2, X, Upload, ShoppingBag } from 'lucide-react'
 import { useTasks } from '../hooks/useTasks'
+import { useLinge } from '../hooks/useLinge'
+import { PassageLingeModal } from './Linge'
 import { FREQ_INFO, ZONE_ICONS, ZONE_ICON_DEFAULT, parseTasksExcel } from '../lib/excel'
 
 function TaskEditModal({ task, onSave, onClose }) {
@@ -78,15 +80,19 @@ export default function Menage({ giteId, onPassageClosed }) {
   const [importError, setImportError] = useState(null)
   const [importing, setImporting] = useState(false)
   const [materielExpanded, setMaterielExpanded] = useState(true)
+  const linge = useLinge(giteId)
+  const [showLinge, setShowLinge] = useState(false)
 
-  const nextPassage = passage ? passage.numero : passageCount + 1
+  const nextPassage = passageCount + 1
 
   const handleToggle = async (taskId) => { await toggleTask(taskId) }
 
   const handleClosePassage = async () => {
     await closePassage()
     setShowCloseConfirm(false)
-    onPassageClosed?.()
+    // Si le linge est configuré pour ce gîte, on propose de le mettre à jour avant de fermer
+    if (linge.types.length > 0) setShowLinge(true)
+    else onPassageClosed?.()
   }
 
   const dueTasks = tasks.filter(isDue)
@@ -117,6 +123,10 @@ export default function Menage({ giteId, onPassageClosed }) {
     )
   ]
 
+  // Linge à ramener pour la prochaine réservation (calculé dans l'onglet Linge)
+  const lingeAApporter = linge.aApporter || []
+  const nbAEmporter = materielsAEmporter.length + lingeAApporter.length
+
   const handleImport = async (e) => {
     const file = e.target.files?.[0]
     if (!file) return
@@ -146,13 +156,13 @@ export default function Menage({ giteId, onPassageClosed }) {
       </div>
 
       {/* ── BANNIÈRE À EMPORTER ── */}
-      {viewMode === 'due' && materielsAEmporter.length > 0 && (
+      {viewMode === 'due' && nbAEmporter > 0 && (
         <div className="materiel-banner">
           <div className="materiel-banner-header" onClick={() => setMaterielExpanded(e => !e)}
             style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', cursor: 'pointer' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
               <ShoppingBag size={14} />
-              <span className="materiel-banner-title">À emporter ({materielsAEmporter.length})</span>
+              <span className="materiel-banner-title">À emporter ({nbAEmporter})</span>
             </div>
             {materielExpanded ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
           </div>
@@ -160,6 +170,9 @@ export default function Menage({ giteId, onPassageClosed }) {
             <div className="materiel-chips">
               {materielsAEmporter.map(m => (
                 <span key={m} className="materiel-chip">{m}</span>
+              ))}
+              {lingeAApporter.map(l => (
+                <span key={`linge-${l.nom}`} className="materiel-chip linge-chip-menage">🧺 {l.qte}× {l.nom}</span>
               ))}
             </div>
           )}
@@ -302,6 +315,14 @@ export default function Menage({ giteId, onPassageClosed }) {
             </div>
           </div>
         </div>
+      )}
+
+      {showLinge && (
+        <PassageLingeModal
+          linge={linge}
+          skipLabel="Plus tard"
+          onClose={() => { setShowLinge(false); onPassageClosed?.() }}
+        />
       )}
 
       {(showAddTask || editingTask) && (
