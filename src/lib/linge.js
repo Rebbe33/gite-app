@@ -96,7 +96,8 @@ export function calculerBesoin(resa, types, couchages, override) {
   Object.entries(override?.extras || {}).forEach(([tid, q]) => {
     if (tid in besoin) besoin[tid] += Number(q) || 0
   })
-  return { besoin, used, personnesSansLit: override?.couchages ? 0 : auto.personnesSansLit }
+  const ajusteAMain = Object.keys(override?.couchages || {}).length > 0
+  return { besoin, used, personnesSansLit: ajusteAMain ? 0 : auto.personnesSansLit }
 }
 
 // Où trouver chaque pièce nécessaire : au gîte, à apporter, à sécher, à laver, ou manquante
@@ -124,4 +125,18 @@ export function resumePlan(plan) {
   })
   r.niveau = r.manque > 0 ? 'manque' : (r.secher + r.laver > 0 ? 'preparer' : (r.apporter > 0 ? 'apporter' : 'ok'))
   return r
+}
+
+// Kit proposé pour un nouveau couchage : 1 de chaque type "par lit", et autant de taies que de personnes
+export function defaultKit(types, capacite) {
+  const kit = {}
+  types.filter(t => t.mode === 'lit').forEach(t => {
+    kit[t.id] = /taie|oreiller/i.test(t.nom) ? (Number(capacite) || 1) : 1
+  })
+  return kit
+}
+
+// Un couchage sans aucun linge défini ne génère aucun besoin en draps
+export function kitVide(couchage, types) {
+  return !types.some(t => t.mode === 'lit' && Number(couchage.kit?.[t.id]) > 0)
 }
