@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Plus, Pencil, Trash2, X, Check, ArrowUp, ArrowDown, AlertCircle, ChevronDown, ChevronUp } from 'lucide-react'
 import { useLinge } from '../hooks/useLinge'
-import { ETATS, MODES, ZERO, localToday, repartirCouchages, resumePlan } from '../lib/linge'
+import { ETATS, MODES, ZERO, localToday, repartirCouchages, resumePlan, defaultKit, kitVide } from '../lib/linge'
 
 const etatById = Object.fromEntries(ETATS.map(e => [e.id, e]))
 const modeLabel = Object.fromEntries(MODES.map(m => [m.id, m.label]))
@@ -113,6 +113,41 @@ function MoveModal({ linge, initial, onClose }) {
           ))}
         </>
       )}
+    </Modal>
+  )
+}
+
+// ── Inventaire rapide : saisir le stock de tous les types d'un coup ──
+function InventaireModal({ linge, onClose }) {
+  const { types, stockMap, setTypeCounts } = linge
+  const lire = (e) => Object.fromEntries(types.map(t => [t.id, (stockMap[t.id] || ZERO)[e] || 0]))
+  const [etat, setEtat] = useState('propre')
+  const [qtes, setQtes] = useState(() => lire('propre'))
+  const [saving, setSaving] = useState(false)
+  const changer = (e) => { setEtat(e); setQtes(lire(e)) }
+  const valider = async () => {
+    setSaving(true)
+    for (const t of types) {
+      const cur = { ...ZERO, ...(stockMap[t.id] || {}) }
+      if (cur[etat] !== (qtes[t.id] || 0)) await setTypeCounts(t.id, { ...cur, [etat]: qtes[t.id] || 0 })
+    }
+    onClose()
+  }
+  return (
+    <Modal titre="Inventaire rapide" onClose={onClose}
+      actions={<>
+        <button className="btn-gray" onClick={onClose}>Annuler</button>
+        <button className="btn-primary" onClick={valider} disabled={saving}><Check size={14} /> Enregistrer</button>
+      </>}>
+      <p className="linge-hint">Choisis où se trouve le linge, puis indique combien de pièces de chaque type. Tu peux recommencer pour une autre étape.</p>
+      <select value={etat} onChange={e => changer(e.target.value)} style={{ width: '100%', marginBottom: 6 }}>
+        {ETATS.map(e => <option key={e.id} value={e.id}>{e.icon} {e.label}</option>)}
+      </select>
+      {types.map(t => (
+        <Ligne key={t.id} nom={t.nom}>
+          <Stepper value={qtes[t.id] || 0} onChange={v => setQtes(q => ({ ...q, [t.id]: v }))} />
+        </Ligne>
+      ))}
     </Modal>
   )
 }
@@ -242,7 +277,14 @@ function ResaModal({ linge, resa, onClose }) {
   const [used, setUsed] = useState({ ...auto.used, ...(ov?.couchages || {}) })
   const [extras, setExtras] = useState(ov?.extras || {})
   const manuels = types.filter(t => t.mode === 'aucun')
-  const enregistrer = async () => { await saveOverride(resa.id, { couchages: used, extras }); onClose() }
+  const enregistrer = async () => {
+    const diff = {}
+    couchages.forEach(c => { if ((used[c.id] || 0) !== (auto.used[c.id] || 0)) diff[c.id] = used[c.id] || 0 })
+    const extrasUtiles = Object.fromEntries(Object.entries(extras).filter(([, q]) => q > 0))
+    if (!Object.keys(diff).length && !Object.keys(extrasUtiles).length) await deleteOverride(resa.id)
+    else await saveOverride(resa.id, { couchages: diff, extras: extrasUtiles })
+    onClose()
+  }
   const reinit = async () => { await deleteOverride(resa.id); onClose() }
   return (
     <Modal titre={`Linge du ${fmtD(resa.date_arrivee)} au ${fmtD(resa.date_depart)}`} onClose={onClose}
@@ -315,7 +357,8 @@ function CouchageModal({ linge, couchage, onClose }) {
   const [nom, setNom] = useState(couchage?.nom || '')
   const [capacite, setCapacite] = useState(couchage?.capacite || 2)
   const [quantite, setQuantite] = useState(couchage?.quantite || 1)
-  const [kit, setKit] = useState(couchage?.kit || {})
+  const [kit, setKit] = useState(() =>
+    couchage && !kitVide(couchage, linge.types) ? couchage.kit : defaultKit(linge.types, couchage?.capacite || 2))
   const enregistrer = async () => {
     if (!nom.trim()) return
     const data = { nom: nom.trim(), capacite, quantite, kit }
@@ -336,7 +379,7 @@ function CouchageModal({ linge, couchage, onClose }) {
       </div>
       <Ligne nom="Personnes par lit"><Stepper value={capacite} min={1} max={6} onChange={setCapacite} /></Ligne>
       <Ligne nom="Nombre de lits de ce type"><Stepper value={quantite} min={1} max={10} onChange={setQuantite} /></Ligne>
-      <Section titre="Linge pour un lit" sous="Ce qu'il faut pour faire un de ces lits">
+      <Section titre="Linge pour un lit" sous="Ce qu'il faut pour faire UN de ces lits (sans ça, les draps ne sont pas comptés)">
         {litTypes.length === 0 && <p className="linge-hint">Aucun type compté « par lit » pour l'instant.</p>}
         {litTypes.map(t => (
           <Ligne key={t.id} nom={t.nom}>
@@ -349,7 +392,7 @@ function CouchageModal({ linge, couchage, onClose }) {
 }
 
 // ── Onglet Aperçu ──────────────────────────────────────────────
-function PlanRows({ linge, plan }) {
+function PlanRows({ linge, plan, neutre }) {
   const { types } = linge
   return types.filter(t => plan[t.id]).map(t => {
     const p = plan[t.id]
@@ -363,7 +406,7 @@ function PlanRows({ linge, plan }) {
           {p.apporter > 0 && <span className="linge-chip amber">🚗 apporter {p.apporter}</span>}
           {p.secher > 0 && <span className="linge-chip amber">🫧 sécher {p.secher}</span>}
           {p.laver > 0 && <span className="linge-chip amber">🧺 laver {p.laver}</span>}
-          {p.manque > 0 && <span className="linge-chip red">⚠️ manque {p.manque}</span>}
+          {p.manque > 0 && <span className={`linge-chip ${neutre ? 'muted' : 'red'}`}>{neutre ? `à prévoir : ${p.manque}` : `⚠️ manque ${p.manque}`}</span>}
         </div>
       </div>
     )
@@ -382,15 +425,40 @@ const STATUT_TXT = {
   manque:   n => `⚠️ Il manque ${n.manque} pièce(s) : pas assez de linge au total`,
 }
 
-function Apercu({ linge, setModal }) {
-  const { types, stockMap, prochaine, prochaines, besoinProchaine, planProchaine, besoinPour, totalType } = linge
+function Apercu({ linge, setModal, setTab }) {
+  const { types, couchages, overridesMap, stockMap, prochaine, prochaines, besoinProchaine, planProchaine, besoinPour, totalType } = linge
 
   const parEtat = Object.fromEntries(ETATS.map(e => [e.id, types.reduce((s, t) => s + ((stockMap[t.id] || ZERO)[e.id] || 0), 0)]))
   const resume = planProchaine ? resumePlan(planProchaine) : null
+  const stockVide = types.every(t => totalType(t.id) === 0)
+  const sansKit = couchages.filter(c => kitVide(c, types))
+  const ov = prochaine ? overridesMap[prochaine.id] : null
+  const ajuste = !!ov && (Object.keys(ov.couchages || {}).length > 0 || Object.keys(ov.extras || {}).length > 0)
   const suivantes = prochaines.slice(1, 4)
 
   return (
     <>
+      {sansKit.length > 0 && (
+        <div className="card">
+          <div className="linge-warn" style={{ fontSize: 13, fontWeight: 600 }}>
+            <AlertCircle size={14} /> Pas de linge défini pour : {sansKit.map(c => c.nom).join(', ')}
+          </div>
+          <p className="linge-hint">
+            Tant que ce n'est pas fait, les draps housses, housses de couette et taies ne sont pas comptés dans le besoin.
+            Dans « Réglages », touche le crayon du couchage et indique le linge pour un lit.
+          </p>
+          <button className="btn-outline-sm" onClick={() => setTab('reglages')}>Ouvrir les réglages</button>
+        </div>
+      )}
+
+      {stockVide && (
+        <div className="card">
+          <div className="card-title" style={{ marginBottom: 4 }}>Ton stock est vide</div>
+          <p className="linge-hint">Renseigne le linge que tu as pour que l'appli puisse dire ce qui manque.</p>
+          <button className="btn-primary-sm" onClick={() => setModal({ kind: 'inventaire' })}>Saisir mon stock</button>
+        </div>
+      )}
+
       <div className="card">
         <div className="card-header"><span className="card-title">Où est mon linge ?</span></div>
         <div className="linge-pipeline">
@@ -427,14 +495,17 @@ function Apercu({ linge, setModal }) {
               <div className="linge-resa-sub">
                 {(() => { const j = joursAvant(prochaine.date_arrivee); return j <= 0 ? "Arrivée aujourd'hui" : j === 1 ? 'Arrivée demain' : `Arrivée dans ${j} jours` })()}
                 {' · '}{litsLabel(linge, besoinProchaine.used)}
+                {ajuste && <span className="linge-chip muted">ajusté à la main</span>}
                 <button className="icon-btn-xs" onClick={() => setModal({ kind: 'resa', resa: prochaine })} title="Ajuster les lits"><Pencil size={12} /></button>
               </div>
               {besoinProchaine.personnesSansLit > 0 && (
                 <div className="linge-warn"><AlertCircle size={12} /> {besoinProchaine.personnesSansLit} personne(s) sans couchage défini</div>
               )}
             </div>
-            <div className={`linge-statut ${resume.niveau}`}>{STATUT_TXT[resume.niveau](resume)}</div>
-            <PlanRows linge={linge} plan={planProchaine} />
+            {stockVide
+              ? <div className="linge-statut preparer">ℹ️ Voilà ce qu'il faudra. Saisis ton stock pour voir ce qu'il manque.</div>
+              : <div className={`linge-statut ${resume.niveau}`}>{STATUT_TXT[resume.niveau](resume)}</div>}
+            <PlanRows linge={linge} plan={planProchaine} neutre={stockVide} />
           </>
         )}
       </div>
@@ -452,7 +523,7 @@ function Apercu({ linge, setModal }) {
                 <div>
                   <b>{fmtD(r.date_arrivee)} → {fmtD(r.date_depart)}</b> · {r.nb_personnes || '?'} pers.
                   <div className="linge-resa-sub">{litsLabel(linge, b.used)}</div>
-                  {manques.length > 0
+                  {stockVide ? null : manques.length > 0
                     ? <div className="linge-warn"><AlertCircle size={12} /> Pas assez de linge au total : {manques.join(', ')}</div>
                     : <div className="linge-ok-txt">✅ Stock total suffisant</div>}
                 </div>
@@ -483,7 +554,10 @@ function Stock({ linge, setModal }) {
       <div className="card">
         <div className="card-header">
           <span className="card-title">Stock</span>
-          <button className="btn-outline-sm" onClick={() => setModal({ kind: 'move', de: 'sale', vers: 'lave' })}>Déplacer</button>
+          <div style={{ display: 'flex', gap: 6 }}>
+            <button className="btn-outline-sm" onClick={() => setModal({ kind: 'inventaire' })}>Inventaire</button>
+            <button className="btn-outline-sm" onClick={() => setModal({ kind: 'move', de: 'sale', vers: 'lave' })}>Déplacer</button>
+          </div>
         </div>
         {types.length === 0 && <p className="empty-text">Aucun type de linge. Va dans « Réglages ».</p>}
         {types.length > 0 && (
@@ -577,7 +651,9 @@ function Reglages({ linge, setModal }) {
                 <div className="session-meta" style={{ fontWeight: 500 }}>
                   {c.quantite > 1 ? `${c.quantite} × ` : ''}{c.nom} <span className="linge-resa-sub">({c.capacite} pers.)</span>
                 </div>
-                <div className="linge-resa-sub">{resume || 'aucun linge défini'}</div>
+                {resume
+                  ? <div className="linge-resa-sub">{resume}</div>
+                  : <div className="linge-warn">⚠️ Aucun linge défini : touche le crayon</div>}
               </div>
               <button className="icon-btn-xs" onClick={() => moveCouchage(c.id, -1)} disabled={i === 0}><ArrowUp size={12} /></button>
               <button className="icon-btn-xs" onClick={() => moveCouchage(c.id, 1)} disabled={i === couchages.length - 1}><ArrowDown size={12} /></button>
@@ -630,13 +706,14 @@ export default function Linge({ giteId, giteName }) {
         </div>
       ) : (
         <>
-          {tab === 'apercu' && <Apercu linge={linge} setModal={setModal} />}
+          {tab === 'apercu' && <Apercu linge={linge} setModal={setModal} setTab={setTab} />}
           {tab === 'stock' && <Stock linge={linge} setModal={setModal} />}
           {tab === 'reglages' && <Reglages linge={linge} setModal={setModal} />}
         </>
       )}
 
       {modal?.kind === 'move' && <MoveModal linge={linge} initial={modal} onClose={close} />}
+      {modal?.kind === 'inventaire' && <InventaireModal linge={linge} onClose={close} />}
       {modal?.kind === 'stock' && <StockEditModal linge={linge} type={modal.type} onClose={close} />}
       {modal?.kind === 'passage' && <PassageLingeModal linge={linge} onClose={close} />}
       {modal?.kind === 'resa' && <ResaModal linge={linge} resa={modal.resa} onClose={close} />}
