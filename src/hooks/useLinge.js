@@ -135,16 +135,24 @@ export function useLinge(giteId) {
     await fetchAll()
   })
 
+  // Les lits ajustés à la main n'ont plus de sens quand les couchages changent
+  const resetAjustements = async () => {
+    await supabase.from('gite_linge_overrides').update({ couchages: {} }).eq('gite_id', giteId)
+  }
   const addCouchage = safe(async (c) => {
     check(await supabase.from('gite_linge_couchages').insert({ ...c, gite_id: giteId, ordre: couchages.length }))
+    await resetAjustements()
     await fetchAll()
   })
   const updateCouchage = safe(async (id, patch) => {
+    const avant = couchages.find(c => c.id === id)
     check(await supabase.from('gite_linge_couchages').update(patch).eq('id', id))
+    if (!avant || avant.capacite !== patch.capacite || avant.quantite !== patch.quantite) await resetAjustements()
     await fetchAll()
   })
   const deleteCouchage = safe(async (id) => {
     check(await supabase.from('gite_linge_couchages').delete().eq('id', id))
+    await resetAjustements()
     await fetchAll()
   })
   const moveCouchage = safe(async (id, dir) => {
