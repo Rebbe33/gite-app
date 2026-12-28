@@ -361,3 +361,81 @@ body {
 
 /* ── ICON BTN ACTIVE ── */
 .icon-btn-active { color: var(--sage) !important; background: var(--sage-light) !important; }
+
+/* ── Linge ── */
+.linge-stepper { display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0; }
+.linge-stepper button {
+  width: 30px; height: 30px; border-radius: 8px; border: 1px solid var(--border, #e8e4de);
+  background: white; font-size: 16px; line-height: 1; cursor: pointer; color: var(--text-1, #2b2824);
+}
+.linge-stepper button:disabled { opacity: .35; cursor: default; }
+.linge-stepper input {
+  width: 44px; height: 30px; text-align: center; border: 1px solid var(--border, #e8e4de);
+  border-radius: 8px; font-size: 14px; padding: 0; -moz-appearance: textfield;
+}
+.linge-stepper input::-webkit-outer-spin-button,
+.linge-stepper input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+
+.linge-line { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 7px 0; border-bottom: 1px solid var(--border, #f0ece6); }
+.linge-line:last-child { border-bottom: none; }
+.linge-line-name { font-size: 14px; color: var(--text-1, #2b2824); min-width: 0; }
+.linge-line-name small { display: block; font-size: 11px; color: var(--text-3, #9c9890); margin-top: 1px; }
+
+.linge-section { margin-top: 14px; }
+.linge-section-title { font-size: 13px; font-weight: 600; color: var(--text-1, #2b2824); }
+.linge-section-sub { font-size: 11px; color: var(--text-3, #9c9890); margin-bottom: 4px; }
+.linge-hint { font-size: 12px; color: var(--text-2, #6b6560); margin: 6px 0; line-height: 1.45; }
+.linge-total { text-align: right; font-size: 13px; font-weight: 600; margin-top: 8px; color: var(--sage, #4a7c59); }
+.linge-link { background: none; border: none; color: var(--sage, #4a7c59); font-size: 12px; cursor: pointer; padding: 4px 0 6px; text-decoration: underline; }
+.linge-move-selects { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.linge-move-selects select { flex: 1; min-width: 0; }
+
+/* Où est mon linge */
+.linge-pipeline { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin-bottom: 10px; }
+.linge-pipe { text-align: center; background: var(--sage-light, #eef4f0); border-radius: 10px; padding: 8px 2px; }
+.linge-pipe-n { font-size: 20px; font-weight: 700; color: var(--sage, #4a7c59); }
+.linge-pipe-l { font-size: 10px; color: var(--text-2, #6b6560); line-height: 1.3; margin-top: 2px; }
+.linge-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+
+/* Prochaine résa */
+.linge-resa-head { font-size: 14px; margin-bottom: 8px; }
+.linge-resa-sub { font-size: 12px; color: var(--text-3, #9c9890); display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.linge-warn { display: flex; align-items: center; gap: 4px; font-size: 12px; color: var(--orange, #c9853a); margin-top: 3px; }
+.linge-ok-txt { font-size: 12px; color: var(--sage, #4a7c59); margin-top: 3px; }
+.linge-statut { font-size: 13px; font-weight: 600; border-radius: 10px; padding: 8px 10px; margin-bottom: 8px; }
+.linge-statut.ok { background: var(--sage-light, #eef4f0); color: var(--sage, #4a7c59); }
+.linge-statut.apporter, .linge-statut.preparer { background: #fbf1e3; color: #a8691f; }
+.linge-statut.manque { background: #fbe9e7; color: #b3382c; }
+.linge-plan-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--border, #f0ece6); }
+.linge-plan-row:last-child { border-bottom: none; }
+.linge-plan-name { font-size: 13px; min-width: 0; }
+.linge-chips { display: flex; flex-wrap: wrap; gap: 4px; justify-content: flex-end; }
+.linge-chip { font-size: 11px; border-radius: 20px; padding: 2px 8px; white-space: nowrap; }
+.linge-chip.ok { background: var(--sage-light, #eef4f0); color: var(--sage, #4a7c59); }
+.linge-chip.muted { background: #f5f3f0; color: var(--text-2, #6b6560); }
+.linge-chip.amber { background: #fbf1e3; color: #a8691f; }
+.linge-chip.red { background: #fbe9e7; color: #b3382c; }
+.linge-next { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--border, #f0ece6); font-size: 13px; }
+.linge-next:last-child { border-bottom: none; }
+
+/* Tableau de stock */
+.linge-table { display: flex; flex-direction: column; }
+.linge-row {
+  display: grid; grid-template-columns: minmax(0, 1fr) repeat(5, 38px); align-items: center;
+  width: 100%; padding: 8px 0; background: none; border: none; border-bottom: 1px solid var(--border, #f0ece6);
+  text-align: left; font: inherit; color: inherit; cursor: pointer;
+}
+.linge-row.linge-head, .linge-row.linge-foot { cursor: default; }
+.linge-row.linge-foot { border-bottom: none; font-weight: 600; }
+.linge-name { font-size: 13px; min-width: 0; }
+.linge-name small { display: block; font-size: 10px; color: var(--text-3, #9c9890); }
+.linge-cell { text-align: center; font-size: 14px; }
+.linge-cell.zero { color: #c8c3bb; }
+.linge-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 11px; color: var(--text-3, #9c9890); margin-top: 10px; }
+.linge-histo { padding: 6px 0; border-bottom: 1px solid var(--border, #f0ece6); font-size: 13px; }
+.linge-histo:last-child { border-bottom: none; }
+.linge-histo-de { color: var(--text-3, #9c9890); font-size: 12px; margin-left: 4px; }
+.linge-histo-date { font-size: 11px; color: var(--text-3, #9c9890); }
+
+/* Linge dans la bannière « À emporter » du ménage */
+.materiel-chip.linge-chip-menage { border-style: dashed; }
