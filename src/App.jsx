@@ -1,5 +1,5 @@
 import { useState, Component } from 'react'
-import { Calendar, ClipboardList, Package, StickyNote, Clock, Plus, Settings, X, Check, Trash2, Upload, Home, Euro } from 'lucide-react'
+import { Calendar, ClipboardList, Package, StickyNote, Clock, Plus, Settings, X, Check, Trash2, Upload, Home, Euro, Shirt } from 'lucide-react'
 import { useGites } from './hooks/useGites'
 import { parseTasksExcel } from './lib/excel'
 
@@ -9,6 +9,7 @@ import Finances      from './pages/Finances'
 import Heures        from './pages/Heures'
 import NotifSettings from './components/NotifSettings'
 import Menage        from './pages/Menage'
+import Linge         from './pages/Linge'
 import Stocks        from './pages/Stocks'
 import Notes         from './pages/Notes'
 import './index.css'
@@ -174,11 +175,12 @@ function GiteSettings({ gite, onRename, onDelete, onUpdate, onClose }) {
 function GiteApp({ gite, tab }) {
   return (
     <main className="main">
-      {tab==='planning' && <ErrorBoundary name="Planning"><Planning  giteId={gite.id}/></ErrorBoundary>}
+      {tab==='planning' && <ErrorBoundary name="Planning"><Planning  giteId={gite.id} giteName={gite.nom}/></ErrorBoundary>}
       {tab==='menage'   && <ErrorBoundary name="Menage"  ><Menage    giteId={gite.id}/></ErrorBoundary>}
+      {tab==='linge'    && <ErrorBoundary name="Linge"   ><Linge     giteId={gite.id} giteName={gite.nom}/></ErrorBoundary>}
       {tab==='stocks'   && <ErrorBoundary name="Stocks"  ><Stocks    giteId={gite.id}/></ErrorBoundary>}
       {tab==='notes'    && <ErrorBoundary name="Notes"   ><Notes     giteId={gite.id} giteName={gite.nom}/></ErrorBoundary>}
-      {tab==='heures'   && <ErrorBoundary name="Heures"  ><Heures    giteId={gite.id}/></ErrorBoundary>}
+      {tab==='heures'   && <ErrorBoundary name="Heures"  ><Heures    giteId={gite.id} gite={gite}/></ErrorBoundary>}
       {tab==='finances' && <ErrorBoundary name="Finances"><Finances  giteId={gite.id}/></ErrorBoundary>}
     </main>
   )
@@ -280,6 +282,7 @@ export default function App() {
           {[
             { id:'planning',  label:'Planning',  Icon:Calendar },
             { id:'menage',    label:'Ménage',    Icon:ClipboardList },
+            { id:'linge',     label:'Linge',     Icon:Shirt },
             { id:'stocks',    label:'Stocks',    Icon:Package },
             { id:'notes',     label:'Notes',     Icon:StickyNote },
             { id:'heures',    label:'Heures',    Icon:Clock },
