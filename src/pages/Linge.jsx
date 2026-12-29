@@ -117,6 +117,68 @@ function MoveModal({ linge, initial, onClose }) {
   )
 }
 
+// ── Ordre du « parcours » du linge, et action suggérée à chaque étape ──
+const FLUX = [
+  { id: 'sale',   titre: 'Linge sale',          sous: 'à laver',            vers: 'lave',   action: '🫧 Lancer le lavage' },
+  { id: 'lave',   titre: 'Lavé',                sous: 'à sécher',           vers: 'propre', action: '✅ Séchage terminé' },
+  { id: 'propre', titre: 'Propre chez moi',     sous: 'plié et rangé',      vers: 'gite',   action: '🏠 Apporter au gîte' },
+  { id: 'gite',   titre: 'Réserve au gîte',     sous: 'en attente',         vers: 'place',  action: '🛏️ Mettre sur les lits' },
+  { id: 'place',  titre: 'Sur les lits',        sous: 'en place au gîte',   vers: 'sale',   action: '🧺 Récupéré sale' },
+]
+const fluxById = Object.fromEntries(FLUX.map(f => [f.id, f]))
+
+// ── Une étape : voir le détail des pièces et les faire avancer en 1 geste ──
+function EtatModal({ linge, etat, onClose }) {
+  const { types, stockMap, applyMoves } = linge
+  const f = fluxById[etat]
+  const dispo = t => (stockMap[t.id] || ZERO)[etat] || 0
+  const lignes = types.filter(t => dispo(t) > 0)
+  const [vers, setVers] = useState(f.vers)
+  const [qtes, setQtes] = useState(() => Object.fromEntries(lignes.map(t => [t.id, dispo(t)])))
+  const [saving, setSaving] = useState(false)
+  const q = t => Math.min(qtes[t.id] ?? 0, dispo(t))
+  const total = lignes.reduce((s, t) => s + q(t), 0)
+  const label = vers === f.vers ? f.action : `Déplacer vers « ${fluxById[vers].titre} »`
+
+  const valider = async () => {
+    setSaving(true)
+    await applyMoves(lignes.map(t => ({ type_id: t.id, de: etat, vers, quantite: q(t) })), 'Déplacement')
+    onClose()
+  }
+
+  return (
+    <Modal titre={`${etatById[etat].icon} ${f.titre}`} onClose={onClose}
+      actions={<>
+        <button className="btn-gray" onClick={onClose}>Annuler</button>
+        <button className="btn-primary linge-big-btn" onClick={valider} disabled={saving || total === 0}>
+          {label}{total > 0 ? ` · ${total}` : ''}
+        </button>
+      </>}>
+      <div className="linge-big">
+        <p className="linge-hint" style={{ marginTop: 0 }}>
+          {total} pièce{total > 1 ? 's' : ''} sélectionnée{total > 1 ? 's' : ''}. Baisse les quantités si tu ne déplaces qu'une partie.
+        </p>
+        {lignes.map(t => (
+          <Ligne key={t.id} nom={t.nom} info={`${dispo(t)} ici`}>
+            <Stepper value={q(t)} max={dispo(t)} onChange={v => setQtes(s => ({ ...s, [t.id]: v }))} />
+          </Ligne>
+        ))}
+        <div className="linge-dest">
+          <span>Autre destination :</span>
+          <div className="linge-dest-chips">
+            {FLUX.filter(x => x.id !== etat && x.id !== f.vers).map(x => (
+              <button key={x.id} type="button" className={`linge-dest-chip ${vers === x.id ? 'on' : ''}`}
+                onClick={() => setVers(vers === x.id ? f.vers : x.id)}>
+                {etatById[x.id].icon} {x.titre}
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+    </Modal>
+  )
+}
+
 // ── Inventaire rapide : saisir le stock de tous les types d'un coup ──
 function InventaireModal({ linge, onClose }) {
   const { types, stockMap, setTypeCounts } = linge
@@ -461,18 +523,30 @@ function Apercu({ linge, setModal, setTab }) {
 
       <div className="card">
         <div className="card-header"><span className="card-title">Où est mon linge ?</span></div>
-        <div className="linge-pipeline">
-          {ETATS.map(e => (
-            <div key={e.id} className="linge-pipe">
-              <div className="linge-pipe-n">{parEtat[e.id]}</div>
-              <div className="linge-pipe-l">{e.icon}<br />{e.court}</div>
-            </div>
-          ))}
-        </div>
-        <div className="linge-actions">
-          <button className="btn-outline-sm" onClick={() => setModal({ kind: 'move', de: 'sale', vers: 'lave' })}>🧺→🫧 Lavage lancé</button>
-          <button className="btn-outline-sm" onClick={() => setModal({ kind: 'move', de: 'lave', vers: 'propre' })}>🫧→✅ Séchage fini</button>
-          <button className="btn-outline-sm" onClick={() => setModal({ kind: 'move', de: 'propre', vers: 'gite' })}>✅→🏠 Apporter au gîte</button>
+        <p className="linge-hint" style={{ marginTop: 0 }}>Touche une étape pour voir les pièces et les faire avancer.</p>
+        <div className="linge-etats">
+          {FLUX.map(f => {
+            const detail = types
+              .map(t => ({ t, n: (stockMap[t.id] || ZERO)[f.id] || 0 }))
+              .filter(x => x.n > 0)
+            const n = parEtat[f.id]
+            return (
+              <button key={f.id} type="button" className={`linge-etat ${n === 0 ? 'vide' : ''} ${f.id}`}
+                onClick={() => n > 0 && setModal({ kind: 'etat', etat: f.id })} disabled={n === 0}>
+                <div className="linge-etat-top">
+                  <span className="linge-etat-icon">{etatById[f.id].icon}</span>
+                  <span className="linge-etat-titre">{f.titre} <small>{f.sous}</small></span>
+                  <span className="linge-etat-n">{n}</span>
+                </div>
+                {detail.length > 0 && (
+                  <div className="linge-etat-detail">
+                    {detail.map(x => `${x.n} ${x.t.nom.toLowerCase()}`).join(' · ')}
+                  </div>
+                )}
+                {n > 0 && f.id !== 'place' && <div className="linge-etat-cta">{f.action} ›</div>}
+              </button>
+            )
+          })}
         </div>
       </div>
 
@@ -725,6 +799,7 @@ export default function Linge({ giteId, giteName }) {
         </>
       )}
 
+      {modal?.kind === 'etat' && <EtatModal linge={linge} etat={modal.etat} onClose={close} />}
       {modal?.kind === 'move' && <MoveModal linge={linge} initial={modal} onClose={close} />}
       {modal?.kind === 'inventaire' && <InventaireModal linge={linge} onClose={close} />}
       {modal?.kind === 'stock' && <StockEditModal linge={linge} type={modal.type} onClose={close} />}
