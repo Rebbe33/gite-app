@@ -3,7 +3,7 @@ import { supabase } from '../lib/supabase'
 import { useReservations } from './useReservations'
 import {
   ETATS, ZERO, DEFAULT_TYPES, localToday,
-  calculerBesoin, planifier, totalEtats,
+  calculerBesoin, planifier, totalEtats, defaultKit,
 } from '../lib/linge'
 
 export function useLinge(giteId) {
@@ -113,12 +113,32 @@ export function useLinge(giteId) {
     const { data: tdata, error } = await supabase.from('gite_linge_types')
       .insert(DEFAULT_TYPES.map((t, i) => ({ ...t, gite_id: giteId, ordre: i }))).select()
     if (error) throw error
-    const id = (nom) => tdata.find(t => t.nom === nom)?.id
-    const kit = (d, h, t) => ({ [id('Drap housse')]: d, [id('Housse de couette')]: h, [id("Taie d'oreiller")]: t })
     check(await supabase.from('gite_linge_couchages').insert([
-      { gite_id: giteId, nom: 'Lit double', capacite: 2, quantite: 1, kit: kit(1, 1, 2), ordre: 0 },
-      { gite_id: giteId, nom: 'Lit simple', capacite: 1, quantite: 1, kit: kit(1, 1, 1), ordre: 1 },
+      { gite_id: giteId, nom: 'Lit double', capacite: 2, quantite: 1, kit: defaultKit(tdata, 2), ordre: 0 },
+      { gite_id: giteId, nom: 'Lit simple', capacite: 1, quantite: 1, kit: defaultKit(tdata, 1), ordre: 1 },
     ]))
+    await fetchAll()
+  })
+
+  // Sépare « Drap housse » et « Housse de couette » en simple / double et adapte le linge de chaque couchage
+  const splitSimpleDouble = safe(async () => {
+    const aScinder = types.filter(t => t.mode === 'lit' && /^(drap housse|housse de couette)$/i.test(t.nom.trim()))
+    if (!aScinder.length) return
+    const kits = Object.fromEntries(couchages.map(c => [c.id, { ...(c.kit || {}) }]))
+    for (const t of aScinder) {
+      check(await supabase.from('gite_linge_types').update({ nom: `${t.nom.trim()} double` }).eq('id', t.id))
+      const { data: rows, error } = await supabase.from('gite_linge_types')
+        .insert({ gite_id: giteId, nom: `${t.nom.trim()} simple`, mode: 'lit', qte: 1, ordre: types.length + 1 }).select()
+      if (error) throw error
+      const data = rows[0]
+      couchages.forEach(c => {
+        const q = Number(kits[c.id][t.id]) || 0
+        if (q > 0 && Number(c.capacite) < 2) { kits[c.id][data.id] = q; delete kits[c.id][t.id] }
+      })
+    }
+    for (const c of couchages) {
+      check(await supabase.from('gite_linge_couchages').update({ kit: kits[c.id] }).eq('id', c.id))
+    }
     await fetchAll()
   })
 
@@ -255,7 +275,7 @@ export function useLinge(giteId) {
     types, couchages, stockMap, mouvements, prep, overridesMap,
     prochaines, prochaine, besoinProchaine, planProchaine, aApporter,
     besoinPour, planPour, totalType,
-    seedDefaults, addType, updateType, deleteType,
+    seedDefaults, splitSimpleDouble, addType, updateType, deleteType,
     addCouchage, updateCouchage, deleteCouchage, moveCouchage,
     applyMoves, setTypeCounts, applyPassage, saveOverride, deleteOverride,
     refresh: fetchAll,
