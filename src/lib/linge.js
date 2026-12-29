@@ -19,8 +19,10 @@ export const MODES = [
 export const ZERO = { place: 0, gite: 0, sale: 0, lave: 0, propre: 0 }
 
 export const DEFAULT_TYPES = [
-  { nom: 'Drap housse',       mode: 'lit',      qte: 1 },
-  { nom: 'Housse de couette', mode: 'lit',      qte: 1 },
+  { nom: 'Drap housse simple',       mode: 'lit',      qte: 1 },
+  { nom: 'Drap housse double',       mode: 'lit',      qte: 1 },
+  { nom: 'Housse de couette simple', mode: 'lit',      qte: 1 },
+  { nom: 'Housse de couette double', mode: 'lit',      qte: 1 },
   { nom: "Taie d'oreiller",   mode: 'lit',      qte: 1 },
   { nom: 'Grande serviette',  mode: 'personne', qte: 1 },
   { nom: 'Petite serviette',  mode: 'personne', qte: 1 },
@@ -127,10 +129,20 @@ export function resumePlan(plan) {
   return r
 }
 
-// Kit proposé pour un nouveau couchage : 1 de chaque type "par lit", et autant de taies que de personnes
+// Taille d'un type de linge d'après son nom : 'simple', 'double' ou null (convient à tous les lits)
+export function tailleType(nom) {
+  if (/simple|1 ?pers|90/i.test(nom)) return 'simple'
+  if (/double|2 ?pers|140|160/i.test(nom)) return 'double'
+  return null
+}
+
+// Kit proposé pour un nouveau couchage : 1 de chaque type "par lit" adapté à sa taille, et autant de taies que de personnes
 export function defaultKit(types, capacite) {
   const kit = {}
+  const taille = Number(capacite) >= 2 ? 'double' : 'simple'
   types.filter(t => t.mode === 'lit').forEach(t => {
+    const tt = tailleType(t.nom)
+    if (tt && tt !== taille) return
     kit[t.id] = /taie|oreiller/i.test(t.nom) ? (Number(capacite) || 1) : 1
   })
   return kit
