@@ -610,9 +610,22 @@ function Stock({ linge, setModal }) {
 
 // ── Onglet Réglages ────────────────────────────────────────────
 function Reglages({ linge, setModal }) {
-  const { types, couchages, deleteType, deleteCouchage, moveCouchage } = linge
+  const { types, couchages, deleteType, deleteCouchage, moveCouchage, splitSimpleDouble } = linge
+  const aScinder = types.some(t => t.mode === 'lit' && /^(drap housse|housse de couette)$/i.test(t.nom.trim()))
   return (
     <>
+      {aScinder && (
+        <div className="card">
+          <div className="card-title" style={{ marginBottom: 4 }}>Draps simples et doubles</div>
+          <p className="linge-hint">
+            Sépare « Drap housse » et « Housse de couette » en version simple et double. Les lits d'une personne
+            passent en « simple », les autres restent en « double ». Si tu as déjà saisi du stock, il reste sur « double » : corrige-le ensuite dans l'onglet Stock.
+          </p>
+          <button className="btn-primary-sm" onClick={() => window.confirm('Séparer les draps simples et doubles ?') && splitSimpleDouble()}>
+            Distinguer simple / double
+          </button>
+        </div>
+      )}
       <div className="card">
         <div className="card-header">
           <span className="card-title">Types de linge</span>
